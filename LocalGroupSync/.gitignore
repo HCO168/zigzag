@@ -1,0 +1,6 @@
+__pycache__/
+*.json
+*.status
+*.plist
+options.js
+Extension/

@@ -4074,3 +4074,43 @@ extension TabManager.ClosedTab {
         tab.writtenPage = writtenPage
     }
 }
+
+extension TabManager {
+    /// Reuse each matching URL once, including duplicates. A removed page stays
+    /// open outside the group so an unsaved form can never be closed by sync.
+    @discardableResult
+    func applyLocalGroup(_ change: LocalGroupSync.Group, in space: UUID) -> UUID? {
+        guard !isPrivate, !change.urls.isEmpty, change.urls.count <= 100,
+              change.urls.allSatisfy(LocalGroupSync.allowed) else { return nil }
+        let id: UUID
+        if change.id.isEmpty { id = UUID() }
+        else {
+            guard let existing = UUID(uuidString: change.id),
+                  groups(in: space).contains(where: { $0.id == existing }) else { return nil }
+            id = existing
+        }
+        let list = tabs(in: space)
+        var remaining = list.filter { $0.groupID == id }
+        guard remaining.allSatisfy({ $0.parentID == nil && $0.bookmarkID == nil && split(for: $0) == nil }) else { return nil }
+        let at = list.firstIndex { $0.groupID == id } ?? list.count
+        var ordered: [Tab] = [], newTabs: [Tab] = []
+        for address in change.urls {
+            if let i = remaining.firstIndex(where: { $0.url?.absoluteString == address }) {
+                ordered.append(remaining.remove(at: i))
+            } else {
+                guard let url = URL(string: address) else { return nil }
+                let tab = Tab(url: url, title: url.host(), spaceID: space)
+                ordered.append(tab)
+                newTabs.append(tab)
+            }
+        }
+        if !newTabs.isEmpty { adopt(newTabs, in: space) }
+        let outside = list.filter { $0.groupID != id }
+        for tab in remaining { tab.groupID = nil }
+        for tab in ordered { tab.groupID = id }
+        tabsBySpace[space] = Array(outside.prefix(at)) + ordered + remaining + Array(outside.dropFirst(at))
+        groups[id] = TabGroup(id: id, name: change.name, isOpen: !change.collapsed)
+        structureChanged()
+        return id
+    }
+}

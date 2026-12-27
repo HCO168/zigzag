@@ -146,6 +146,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         _ = Profiles.shared.default.history
         // Bookmarks are read off the main thread; open Bookmarks pages follow their changes.
         _ = BookmarkStore.shared
+        LocalGroupSync.shared.start()
         BookmarksPage.watch()
         // Sync with iCloud, when it's on.
         ICloudSync.shared.startIfOn()

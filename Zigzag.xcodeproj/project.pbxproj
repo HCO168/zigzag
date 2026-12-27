@@ -670,6 +670,7 @@
 		C18ABC2F647EF249D454A9F3 /* ZigzagCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18856C20629D3B26F049A877 /* ZigzagCard.swift */; };
 		C1C90E3340DB28760B637B84 /* MainThreadResponsivenessTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F78546660DADDDF73A25FC72 /* MainThreadResponsivenessTests.swift */; };
 		C204BE0508A3C94D4D52EC18 /* SiteSearchSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD8100C5E2EE622ED8F7C15B /* SiteSearchSheet.swift */; };
+		AF70C725869CB15CEAF32941 /* LocalGroupSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC643E15260703CE7555E136 /* LocalGroupSync.swift */; };
 		C20E8ADC3690F3B380879E44 /* SyncTabsHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD874418D0094BB6A80FB2A3 /* SyncTabsHost.swift */; };
 		C2446DFF42ECCBEFB540FF0E /* OldTwitterSolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8A6B6E82C8DAA1BA98148BA /* OldTwitterSolver.swift */; };
 		C2866E2B3C6D2530C1B61098 /* autoconsent-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = A65F87DB450F7C340B1F045C /* autoconsent-LICENSE.txt */; };
@@ -1654,6 +1655,7 @@
 		CD2C91E2BA65EF3F426B22F9 /* audio-routes.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "audio-routes.js"; sourceTree = "<group>"; };
 		CD6F20366D4AE7C0A87CD0DA /* CommandBarModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommandBarModel.swift; sourceTree = "<group>"; };
 		CD73DB21121F7F1EB8BE3022 /* DownloadManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadManager.swift; sourceTree = "<group>"; };
+		EC643E15260703CE7555E136 /* LocalGroupSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalGroupSync.swift; sourceTree = "<group>"; };
 		CD874418D0094BB6A80FB2A3 /* SyncTabsHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncTabsHost.swift; sourceTree = "<group>"; };
 		CDE5F88B8769F540831A7940 /* DownloadRuleSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadRuleSheet.swift; sourceTree = "<group>"; };
 		CDEF13797275680759781718 /* PanelPolishShots.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PanelPolishShots.swift; sourceTree = "<group>"; };
@@ -2552,6 +2554,7 @@
 				F2E737CBCC8E006102DA1DE5 /* SyncRecords.swift */,
 				7554B3BA0D59D7CAF6F68269 /* SyncSession.swift */,
 				37B362C24295B05CCC24AC1A /* SyncSettingsRows.swift */,
+				EC643E15260703CE7555E136 /* LocalGroupSync.swift */,
 				CD874418D0094BB6A80FB2A3 /* SyncTabsHost.swift */,
 			);
 			path = Sync;
@@ -3806,6 +3809,7 @@
 				F578285D09FBA2155F343161 /* SyncRecords.swift in Sources */,
 				01FA973E9C9A5A89F495AB33 /* SyncSession.swift in Sources */,
 				312E767FFE2DA701B16F3D6C /* SyncSettingsRows.swift in Sources */,
+				AF70C725869CB15CEAF32941 /* LocalGroupSync.swift in Sources */,
 				C20E8ADC3690F3B380879E44 /* SyncTabsHost.swift in Sources */,
 				4796C99DFA31C01F7EBCB5AF /* SystemAudioTap.swift in Sources */,
 				B5E29512FCA52C9D0EA04C92 /* SystemPasswords.swift in Sources */,
