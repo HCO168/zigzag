@@ -724,8 +724,15 @@ enum SidebarMenus {
 
     static func addPanel(controller: BrowserWindowController) -> [MenuPanel.Entry] {
         let panel = EdgeSidebar.shared.isShowing
-        return panelEntries(controller, addEntries(isPrivate: controller.tabManager.isPrivate),
+        var entries = panelEntries(controller, addEntries(isPrivate: controller.tabManager.isPrivate),
                             panel ? controller.edgeSidebar : nil)
+        let saved = LocalGroupSync.shared.menu(for: controller.tabManager)
+        if !saved.isEmpty {
+            entries.append(.separator)
+            entries.append(.item(MenuPanel.Item(title: "Synced Tab Groups (\(saved.count))",
+                                                symbol: "rectangle.stack", submenu: saved) {}))
+        }
+        return entries
     }
 
     static func blankPanel(controller: BrowserWindowController) -> [MenuPanel.Entry] {

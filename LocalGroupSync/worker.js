@@ -4,9 +4,9 @@ importScripts('options.js');
 function allowed(url) {
   try {
     const u=new URL(url);
-    if(u.protocol!=='https:'||u.username||u.password||u.port||url.length>4096||
+    if(u.protocol!=='https:'||u.username||u.password||u.port||url.length>4096||new TextEncoder().encode(url).length>4096||/[\\\s]/.test(url)||
        !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(u.hostname)||/\.(local|localhost)$/.test(u.hostname))return false;
-    return !/(?:[/?&#;=]|^)(?:[^/?&#=]*?(?:token|secret|password|signature|credential|api[_-]?key|ticket|sessionid|jwt)|code|key|session|auth|oauth2?|login|signin|logout|signout|callback|reset|verify|sso|saml)(?:[/?&#;=]|$)/i.test(decodeURIComponent(url));
+    return !/(?:[/?&#;=]|^)(?:[^/?&#=]*?(?:token|secret|password|signature|credential|api[_-]?key|ticket|sessionid|jwt)|code|key|sid|session|auth|oauth2?|login|signin|logout|signout|callback|reset|verify|sso|saml)(?:[/?&#;=]|$)/i.test(decodeURIComponent(url));
   }catch{return false}
 }
 async function readTabs(g) {
@@ -15,24 +15,27 @@ async function readTabs(g) {
   return tabs;
 }
 async function snapshot() {
-  const groups=[],blocked=[],refs=new Map();
+  const groups=[],readonly=[],blocked=[],refs=new Map();
   const {tracked={}}=await chrome.storage.session.get('tracked');
   const {aliases=[]}=await chrome.storage.local.get('aliases');
   const enrolled=new Set([...CONFIG.names,...aliases]);
   for(const g of await chrome.tabGroups.query({})){
-    if(!g.title||(!tracked[g.id]&&!enrolled.has(g.title)&&!enrolled.has('*')))continue;
-    if(g.shared||(await chrome.windows.get(g.windowId)).incognito){blocked.push(g.title);continue}
-    const tabs=await readTabs(g);
-    if(!tabs){blocked.push(g.title);continue}
+    if(!g.title?.trim()||g.title.length>200||(!tracked[g.id]&&!enrolled.has(g.title)&&!enrolled.has('*')))continue;
+    if((await chrome.windows.get(g.windowId)).incognito){blocked.push(g.title);continue}
+    const all=(await chrome.tabs.query({groupId:g.id})).sort((a,b)=>a.index-b.index);
+    if(all.some(t=>t.incognito||t.pinned||t.pendingUrl)||all.length>100){blocked.push(g.title);continue}
+    const tabs=all.filter(t=>allowed(t.url));
+    if(!tabs.length){blocked.push(g.title);continue}
     tracked[g.id]??=crypto.randomUUID();
     const id=tracked[g.id];
+    if(g.shared||tabs.length!==all.length)readonly.push(id);
     groups.push({id,name:g.title,collapsed:g.collapsed,urls:tabs.map(t=>t.url)});
-    refs.set(id,{g,tabs});
+    if(!readonly.includes(id))refs.set(id,{g,tabs});
   }
   await chrome.storage.session.set({tracked});
-  return {groups,blocked,refs,tracked,aliases};
+  return {groups,readonly,blocked,refs,tracked,aliases};
 }
-async function apply(change,base){
+async function apply(change,base,explicit=false){
   const {name,id,urls,collapsed}=change;
   if(!name||!urls.length||urls.length>100||!urls.every(allowed)||base.blocked.includes(name))return;
   let gid,wid,items=[];
@@ -45,6 +48,7 @@ async function apply(change,base){
     if(!items||items.length!==ref.tabs.length||items.some((t,i)=>t.id!==ref.tabs[i].id||t.url!==ref.tabs[i].url))return;
     gid=g.id;wid=g.windowId;
   }else{
+    if(!explicit)return;
     if(!CONFIG.names.includes('*')&&!CONFIG.names.includes(name)&&!base.aliases.includes(name))return;
     if((await chrome.tabGroups.query({title:name})).length)return;
     const win=await chrome.windows.getLastFocused({windowTypes:['normal']});
@@ -71,13 +75,13 @@ async function apply(change,base){
       if(current[i].id!==desired[i])await chrome.tabs.move(desired[i],{index:current[i].index});
     }
   }
-  await chrome.tabGroups.update(gid,{title:name,collapsed});
+  await chrome.tabGroups.update(gid,{title:name,collapsed:explicit?false:collapsed});
   base.tracked[gid]??=crypto.randomUUID();
   await chrome.storage.session.set({tracked:base.tracked});
   return {...change,id:base.tracked[gid]};
 }
 let running=false,dirty=false,task;
-async function sync(){
+async function sync(open=null){
   if(running){dirty=true;return}
   running=true;
   try{
@@ -85,23 +89,31 @@ async function sync(){
     const {applied=[]}=await chrome.storage.session.get("applied");
     const res=await fetch('http://127.0.0.1:18649/chrome',{method:'POST',credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(5000),
       headers:{Authorization:'Bearer '+CONFIG.token,'Content-Type':'application/json'},
-      body:JSON.stringify({groups:base.groups,blocked:base.blocked,applied})});
+      body:JSON.stringify({groups:base.groups,readonly:base.readonly,blocked:base.blocked,applied})});
     if(!res.ok)throw Error('relay'+res.status);
-    const {changes,conflicts}=await res.json();
+    const {changes,conflicts,catalog}=await res.json();
     const done=[];
+    const selected=catalog.find(g=>g.name===open && !g.id);
+    if(selected)changes.push(selected);
     await chrome.storage.session.set({applied:[]});
     for(const change of changes){
-      const ack=await apply(change,base);
+      const ack=await apply(change,base,change===selected);
       if(ack){done.push(ack);await chrome.storage.session.set({applied:done})}
     }
     await chrome.storage.local.set({aliases:[...new Set([...base.aliases,...base.groups.map(g=>g.name),...changes.map(g=>g.name)])]});
     await chrome.action.setBadgeText({text:conflicts?'!':String(base.groups.length)});
     if(done.length)dirty=true;
+    return catalog.filter(g=>!done.some(d=>d.name===g.name)).map(g=>({name:g.name,count:g.urls.length}));
   }catch{await chrome.action.setBadgeText({text:'?'})}
   finally{running=false;if(dirty){dirty=false;queue()}}
 }
 function queue(){clearTimeout(task);task=setTimeout(sync,1800)}
 for(const event of [chrome.tabs.onUpdated,chrome.tabs.onMoved,chrome.tabs.onRemoved,chrome.tabs.onAttached,chrome.tabs.onDetached,chrome.tabGroups.onCreated,chrome.tabGroups.onUpdated,chrome.tabGroups.onRemoved,chrome.runtime.onStartup,chrome.runtime.onInstalled])event.addListener(queue);
-chrome.alarms.onAlarm.addListener(sync);
+chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
+  if(sender.url!==chrome.runtime.getURL('popup.html')||sender.tab)return;
+  sync(typeof msg.open==='string'?msg.open:null).then(list=>reply({list}),()=>reply({}));
+  return true;
+});
+chrome.alarms.onAlarm.addListener(()=>sync());
 chrome.alarms.create('groups',{periodInMinutes:0.5});
 queue();

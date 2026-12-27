@@ -26,6 +26,30 @@ final class LocalGroupSync {
 
     private struct Reply: Codable {
         var changes: [Group]
+        var catalog: [Group]
+    }
+
+    private var catalog: [Group] = []
+
+    func menu(for manager: TabManager) -> [MenuPanel.Entry] {
+        guard !manager.isPrivate, Scripting.windows.count == 1,
+              let space = Library.shared.spaces.first?.id, manager.currentSpaceID == space else { return [] }
+        let open = Set(manager.groups(in: space).map { $0.name })
+        return catalog.filter { !open.contains($0.name) }.map { group in
+            .item(MenuPanel.Item(title: "\(group.name) (\(group.urls.count))", symbol: "rectangle.stack") { [weak manager] in
+                guard let manager, !manager.isPrivate, Scripting.windows.count == 1,
+                      Scripting.frontWindow?.tabManager === manager, manager.currentSpaceID == space,
+                      Library.shared.spaces.first?.id == space, self.catalog.contains(group),
+                      group.id.isEmpty, !manager.groups(in: space).contains(where: { $0.name == group.name }),
+                      let id = manager.applyLocalGroup(group, in: space) else { return }
+                self.enrolled.insert(id.uuidString)
+                var ack = group
+                ack.id = id.uuidString
+                self.applied.append(ack)
+                manager.setGroupOpen(id, true)
+                if let tab = manager.tabs(inGroup: id).first { manager.select(tab) }
+            })
+        }
     }
 
     private var task: Task<Void, Never>?
@@ -59,7 +83,7 @@ final class LocalGroupSync {
               host.contains("."), !host.hasSuffix(".local"), !host.hasSuffix(".localhost"),
               host.last?.isNumber == false, !host.hasSuffix(".") else { return false }
         let decoded = (value.removingPercentEncoding ?? value).lowercased()
-        return decoded.range(of: #"(?:[/?&#;=]|^)(?:[^/?&#=]*?(?:token|secret|password|signature|credential|api[_-]?key|ticket|sessionid|jwt)|code|key|session|auth|oauth2?|login|signin|logout|signout|callback|reset|verify|sso|saml)(?:[/?&#;=]|$)"#, options: .regularExpression) == nil
+        return decoded.range(of: #"(?:[/?&#;=]|^)(?:[^/?&#=]*?(?:token|secret|password|signature|credential|api[_-]?key|ticket|sessionid|jwt)|code|key|sid|session|auth|oauth2?|login|signin|logout|signout|callback|reset|verify|sso|saml)(?:[/?&#;=]|$)"#, options: .regularExpression) == nil
     }
 
     private func snapshot(_ manager: TabManager, _ space: UUID, _ names: [String]) -> Request {
@@ -105,17 +129,15 @@ final class LocalGroupSync {
                   Scripting.windows.count == 1, Scripting.frontWindow?.tabManager === manager,
                   Library.shared.spaces.first?.id == space else { return }
             let reply = try JSONDecoder().decode(Reply.self, from: data)
-            applied.removeAll()
+            applied.removeFirst(before.applied.count)
             let now = snapshot(manager, space, config.names)
             guard before.groups == now.groups, before.blocked == now.blocked else { return }
+            catalog = reply.catalog.filter { $0.id.isEmpty && !$0.urls.isEmpty && $0.urls.allSatisfy(Self.allowed) }
             for change in reply.changes {
                 guard !change.urls.isEmpty, change.urls.count <= 100,
                       change.urls.allSatisfy(Self.allowed), !change.name.isEmpty,
                       !now.blocked.contains(change.name) else { continue }
-                if change.id.isEmpty {
-                    guard config.names.contains(change.name) || config.names.contains("*"),
-                          !manager.groups(in: space).contains(where: { $0.name == change.name }) else { continue }
-                } else if !now.groups.contains(where: { $0.id == change.id }) { continue }
+                guard !change.id.isEmpty, now.groups.contains(where: { $0.id == change.id }) else { continue }
                 if let id = manager.applyLocalGroup(change, in: space) {
                     enrolled.insert(id.uuidString)
                     var done = change

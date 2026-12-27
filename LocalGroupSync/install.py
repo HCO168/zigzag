@@ -12,17 +12,20 @@ names=sys.argv[1:]
 if not names:raise SystemExit('Pass one or more group names.')
 if config.exists():
     cfg=json.loads(config.read_text())
+    if names==['*']:
+        cfg['names']=names
+        save(config,cfg)
     if cfg['names']!=names:raise SystemExit('Existing selection differs. No change made.')
 else:
     cfg={'chrome':secrets.token_hex(32),'zigzag':secrets.token_hex(32),'names':names}
     save(config,cfg)
 def options(client):return {'names':names,'token':cfg[client]}
-save(dest/'manifest.json',{'name':'Local Tab Group Sync','description':'Native group sync with Zigzag Dev on this Mac','version':'1.0.0','manifest_version':3,
-    'action':{'default_title':'Local Tab Group Sync'},'permissions':['tabs','tabGroups','storage','alarms'],
+save(dest/'manifest.json',{'name':'Local Tab Group Sync','description':'Native group sync with Zigzag Dev on this Mac','version':'1.1.0','manifest_version':3,
+    'action':{'default_popup':'popup.html','default_title':'Local Tab Group Sync'},'permissions':['tabs','tabGroups','storage','alarms'],
     'host_permissions':['http://127.0.0.1/*'],'background':{'service_worker':'worker.js'},
     'content_security_policy':{'extension_pages':"default-src 'none'; script-src 'self'; object-src 'none'; connect-src http://127.0.0.1:18649"}})
 (dest/'options.js').write_text('const CONFIG='+json.dumps(options('chrome'))+';\n')
-shutil.copyfile(here/'worker.js',dest/'worker.js')
+for asset in ('worker.js','popup.html','popup.js'):shutil.copyfile(here/asset,dest/asset)
 shutil.copyfile(here/'relay.py',ROOT/'relay.py')
 profile=Path(os.environ.get('ZIGZAG_DATA_DIR',Path.home()/'Library/Application Support/Zigzag Dev'))
 profile.mkdir(mode=0o700,parents=True,exist_ok=True)
