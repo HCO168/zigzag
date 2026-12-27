@@ -593,6 +593,35 @@ window's `current tab` switches to that tab and its space.
 
 Only web addresses (http and https) can be opened from a script. Files open with the standard `open` command.
 
+### Work with native tab groups
+
+Reading a tab's group properties does not load its page. An ungrouped tab returns empty text for
+`tab group identifier` and `tab group name`, and false for `tab group collapsed`.
+
+- Set the name on an ungrouped tab to create a new group. On a grouped tab this renames the entire group,
+  preserving its identifier. Two groups can have the same name.
+- Set the identifier to join another group in the same space. Set it to `""` to leave a group without closing the tab.
+  Unknown identifiers and identifiers from other spaces are rejected.
+- Set the collapsed flag on any member to fold or expand its group in the sidebar.
+
+Membership changes require a regular, top-level tab with no children or split partners. Pinned tabs,
+favorites and private windows are excluded. Refer to tabs by ID when moving them, since their indices can change.
+
+```applescript
+tell application "Zigzag"
+    set firstID to id of (make new tab at end of tabs of window 1 with properties {URL:"https://example.org/"})
+    set secondID to id of (make new tab at end of tabs of window 1 with properties {URL:"https://example.com/"})
+    tell window 1
+        set tab group name of tab id firstID to "Research"
+        set groupID to tab group identifier of tab id firstID
+        set tab group identifier of tab id secondID to groupID
+        set tab group name of tab id secondID to "Reading"
+        set tab group collapsed of tab id firstID to true
+        set tab group identifier of tab id secondID to ""
+    end tell
+end tell
+```
+
 ### List your tabs
 
 ```applescript

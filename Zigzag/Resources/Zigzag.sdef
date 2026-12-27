@@ -167,6 +167,15 @@
 			<property name="favorite" code="ZFav" type="boolean" access="r" description="Is the tab one of the favorites?">
 				<cocoa key="scriptFavorite"/>
 			</property>
+			<property name="tab group identifier" code="ZgId" type="text" description="Set to an existing group identifier in this space to join it, or empty text to leave the group.">
+				<cocoa key="scriptGroupIdentifier"/>
+			</property>
+			<property name="tab group name" code="ZgNm" type="text" description="Set to rename the current group or create one for an ungrouped tab. Names need not be unique.">
+				<cocoa key="scriptGroupName"/>
+			</property>
+			<property name="tab group collapsed" code="ZgCl" type="boolean" description="Whether this tab’s group is collapsed.">
+				<cocoa key="scriptGroupCollapsed"/>
+			</property>
 			<property name="space" code="ZSpc" type="text" access="r" description="The name of the tab's space.">
 				<cocoa key="scriptSpace"/>
 			</property>

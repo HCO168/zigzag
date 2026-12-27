@@ -313,6 +313,76 @@ final class ScriptTab: NSObject {
         }
     }
 
+    // A group is scoped to the tab's current space. Never address a group by
+    // display name across spaces or create tabs as a side effect of querying.
+    private var scriptGroupManager: TabManager? {
+        guard let manager = controller?.tabManager, !manager.isPrivate, !tab.isPrivate,
+              tab.bookmarkID == nil, !tab.isFavorite,
+              Scripting.tabs(of: manager).contains(where: { $0 === tab }) else { return nil }
+        return manager
+    }
+
+    private var scriptGroup: TabGroup? {
+        guard let manager = scriptGroupManager, let id = tab.groupID else { return nil }
+        return manager.group(id)
+    }
+
+    // A native group operation can carry an entire row. Scripts should only change
+    // membership for the tab they explicitly addressed.
+    private var membershipManager: TabManager? {
+        guard let manager = scriptGroupManager, tab.parentID == nil,
+              manager.split(for: tab) == nil,
+              !manager.tabs(in: tab.spaceID).contains(where: { $0.parentID == tab.id }) else {
+            Scripting.fail(-50, "Choose a single regular tab in a non-private space.")
+            return nil
+        }
+        return manager
+    }
+
+    @objc var scriptGroupIdentifier: String {
+        get { scriptGroup?.id.uuidString ?? "" }
+        set {
+            guard let manager = membershipManager else { return }
+            if newValue.isEmpty {
+                manager.setGroup(of: tab, to: nil)
+                return
+            }
+            guard let id = UUID(uuidString: newValue),
+                  manager.groups(in: tab.spaceID).contains(where: { $0.id == id }) else {
+                Scripting.fail(-50, "No such group in this tab’s space.")
+                return
+            }
+            manager.setGroup(of: tab, to: id)
+        }
+    }
+
+    @objc var scriptGroupName: String {
+        get { scriptGroup?.name ?? "" }
+        set {
+            let name = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !name.isEmpty else {
+                Scripting.fail(-50, "A group needs a name. Clear the group identifier to leave it.")
+                return
+            }
+            if let group = scriptGroup, let manager = scriptGroupManager {
+                manager.renameGroup(group.id, to: name)
+            } else if let manager = membershipManager, manager.makeGroup(with: [tab], name: name) == nil {
+                Scripting.fail(-50, "The tab could not be grouped.")
+            }
+        }
+    }
+
+    @objc var scriptGroupCollapsed: Bool {
+        get { !(scriptGroup?.isOpen ?? true) }
+        set {
+            guard let manager = scriptGroupManager, let group = scriptGroup else {
+                Scripting.fail(-50, "This tab is not grouped.")
+                return
+            }
+            manager.setGroupOpen(group.id, !newValue)
+        }
+    }
+
     @objc var scriptLoading: Bool { tab.isLoading }
     @objc var scriptPinned: Bool { tab.bookmarkID != nil && !tab.isFavorite }
     @objc var scriptFavorite: Bool { tab.isFavorite }

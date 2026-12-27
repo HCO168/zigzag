@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Testing
 @testable import Zigzag
@@ -103,5 +104,68 @@ struct ScriptingTests {
         #expect(Scripting.text(of: NSNull()) == nil)
         let nothing: Any? = nil
         #expect(Scripting.text(of: nothing as Any) == nil)
+    }
+}
+
+@MainActor
+@Suite(.serialized)
+struct ScriptTabGroupTests {
+    private func withTabs(isPrivate: Bool = false, _ body: (TabManager, [Tab], [ScriptTab]) -> Void) {
+        let space = Library.shared.spaces[0].id
+        let manager = TabManager(spaceID: space, isPrivate: isPrivate)
+        defer { manager.invalidate() }
+        let tabs = (1...3).map { i in
+            Tab(url: URL(string: "https://example.org/\(i)")!, title: "Page \(i)", spaceID: space)
+        }
+        manager.adopt(tabs, in: space)
+        let controller = BrowserWindowController(tabManager: manager, frame: NSRect(x: 0, y: 0, width: 960, height: 640))
+        defer { controller.window?.close() }
+        body(manager, tabs, tabs.map { ScriptTab($0, in: controller) })
+    }
+
+    @Test func groupIdentityAndMembership() {
+        withTabs { _, tabs, scripted in
+            let a = scripted[0], b = scripted[1], c = scripted[2]
+            #expect(a.scriptGroupIdentifier.isEmpty)
+            a.scriptGroupName = " Research "
+            let id = a.scriptGroupIdentifier
+            #expect(!id.isEmpty)
+            #expect(a.scriptGroupName == "Research")
+            c.scriptGroupName = "Research"
+            #expect(c.scriptGroupIdentifier != id)
+            b.scriptGroupIdentifier = id
+            b.scriptGroupName = "Reading"
+            #expect(a.scriptGroupName == "Reading")
+            #expect(a.scriptGroupIdentifier == id)
+            #expect(c.scriptGroupName == "Research")
+            a.scriptGroupCollapsed = true
+            #expect(b.scriptGroupCollapsed)
+            b.scriptGroupCollapsed = false
+            #expect(!a.scriptGroupCollapsed)
+            b.scriptGroupIdentifier = UUID().uuidString
+            #expect(b.scriptGroupIdentifier == id)
+            b.scriptGroupIdentifier = ""
+            #expect(b.scriptGroupName.isEmpty)
+            #expect(a.scriptGroupIdentifier == id)
+            #expect(tabs[1].webView == nil)
+        }
+    }
+
+    @Test func privateWindowsStayOutOfScope() {
+        withTabs(isPrivate: true) { _, tabs, scripted in
+            scripted[0].scriptGroupName = "Private"
+            #expect(tabs[0].groupID == nil)
+            #expect(scripted[0].scriptGroupIdentifier.isEmpty)
+        }
+    }
+
+    @Test func nestedRowsStayTogether() {
+        withTabs { manager, tabs, scripted in
+            manager.move(tabs[1], to: 1, nesting: .under(tabs[0].id))
+            scripted[0].scriptGroupName = "Parent"
+            scripted[1].scriptGroupName = "Child"
+            #expect(tabs[1].parentID == tabs[0].id)
+            #expect(tabs.allSatisfy { $0.groupID == nil })
+        }
     }
 }
